@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Словарь quiz</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Словарь">
+<meta name="theme-color" content="#f4efe6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=PT+Serif:wght@400;700&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, focused flash-card drill
+   IDEA: a flash card from a Russian reader's notebook
+   PICTURE: one large card with the word and a draining 10-second ring
+   COLOUR and TYPE: paper ground, deep ink, one red accent; PT Serif / PT Sans (Cyrillic-native)
+   LAYOUT: single centred column, controls under the card */
+:root{color-scheme:light dark;--bg:light-dark(#f4efe6,#16130f);--card:light-dark(#fffdf8,#221d17);--ink:light-dark(#1d1a16,#efe8dc);--mute:light-dark(#6f665a,#a99f90);--line:light-dark(#ddd3c3,#3a3229);--red:light-dark(#b3261e,#ff7a6e);--ok:light-dark(#2f6b3a,#7fd08e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "PT Sans",system-ui,sans-serif;min-height:100vh}
+main{max-width:640px;margin:0 auto;padding:clamp(20px,4vw,48px) 16px 48px}
+h1{font:700 32px/1.05 "PT Serif",Georgia,serif;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 20px}
+.dir{display:flex;gap:8px;margin-bottom:16px}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px;padding:0 16px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.dir button{flex:1}.dir button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.card{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px -18px rgba(0,0,0,.45);padding:28px 24px 24px;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px}
+.card:before{content:"";position:absolute;left:0;right:0;top:56px;border-top:1px solid var(--red);opacity:.35}
+.ring{position:absolute;top:12px;right:12px;width:40px;height:40px}
+.ring circle{fill:none;stroke-width:4}.ring .bgc{stroke:var(--line)}.ring .fg{stroke:var(--red);stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%}
+.ring text{font:700 14px "PT Sans";fill:var(--ink)}
+.lang{font-size:13px;color:var(--mute);position:absolute;top:20px;left:20px}
+.word{font:700 clamp(28px,7vw,44px)/1.15 "PT Serif",Georgia,serif;text-wrap:balance;overflow-wrap:anywhere}
+.ans{font:400 clamp(20px,5vw,28px)/1.25 "PT Serif",Georgia,serif;color:var(--red);text-wrap:balance;overflow-wrap:anywhere;min-height:1.3em}
+.src{font-size:13px;color:var(--mute)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.acts .big{grid-column:1/-1;background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.stats{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:18px;color:var(--mute);font-size:14px}
+.stats b{color:var(--ink)}
+.keys{font-size:13px;color:var(--mute);margin-top:6px}
+details{margin-top:28px;border-top:1px solid var(--line);padding-top:12px;color:var(--mute)}
+summary{cursor:pointer;min-height:32px}
+label{display:block;font-size:14px;margin:10px 0 4px}
+input{width:100%;font:16px "PT Sans";padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.msg{color:var(--red);font-size:14px;min-height:1.4em}
+@media(prefers-reduced-motion:reduce){.ring .fg{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Словарь</h1>
+<p class="sub" id="sub">Words from your daily stories. Each word shows for up to 10 seconds. Tap to see the translation sooner.</p>
+
+<div class="dir" role="group" aria-label="Direction">
+  <button id="d-en" aria-pressed="true">English → Русский</button>
+  <button id="d-ru" aria-pressed="false">Русский → English</button>
+</div>
+
+<section class="card" aria-live="polite">
+  <span class="lang" id="lang">English</span>
+  <svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="bgc" cx="20" cy="20" r="17"/><circle class="fg" id="fg" cx="20" cy="20" r="17" stroke-dasharray="106.8" stroke-dashoffset="0"/><text id="secs" x="20" y="25" text-anchor="middle">10</text></svg>
+  <div class="word" id="word">Loading words…</div>
+  <div class="ans" id="ans"></div>
+  <div class="src" id="src"></div>
+</section>
+
+<div class="acts" id="acts"></div>
+<p class="keys">Tap the card (or press Space) to show the translation, and tap again for the next word. The next word also appears by itself a few seconds after the translation.</p>
+<div class="stats" id="stats"></div>
+
+<details id="cfg">
+  <summary>Database settings</summary>
+  <label for="u">Supabase project URL</label>
+  <input id="u" placeholder="https://xxxx.supabase.co" autocomplete="off">
+  <label for="k">Publishable (anon) key</label>
+  <input id="k" placeholder="sb_publishable_… or eyJ…" autocomplete="off">
+  <p class="msg" id="msg"></p>
+  <button id="save">Save and reload words</button>
+</details>
+</main>
+
+<script>
+{
+// Fill these in once; the settings panel below overrides them per browser.
+const SUPABASE_URL = "";
+const SUPABASE_KEY = "";
+const SECONDS = 10, AFTER = 4;
+
+const $ = id => document.getElementById(id);
+const store = {get(k,d){try{const v=localStorage.getItem("vq_"+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem("vq_"+k,JSON.stringify(v))}catch{}}};
+
+let words = [], cur = null, phase = "idle", timer = null, t0 = 0, recent = [], seenCount = 0;
+let dir = store.get("dir","en");
+
+const cfg = () => ({url:(store.get("url","")||SUPABASE_URL).replace(/\/+$/,""), key:store.get("key","")||SUPABASE_KEY});
+
+async function load(){
+  const {url,key} = cfg();
+  $("u").value = url; $("k").value = key;
+  if(!url||!key){ $("word").textContent = "Add your Supabase details below to start."; $("cfg").open = true; render(); return; }
+  $("word").textContent = "Loading words…";
+  try{
+    const all = [];
+    for(let from=0;;from+=1000){
+      const r = await fetch(`${url}/rest/v1/words?select=id,ru,en,story_title&order=id`,{headers:{apikey:key,Authorization:"Bearer "+key,Range:`${from}-${from+999}`}});
+      if(!r.ok) throw new Error(r.status+" "+(await r.text()).slice(0,140));
+      const batch = await r.json(); all.push(...batch);
+      if(batch.length<1000) break;
+    }
+    words = all; $("msg").textContent = "";
+    $("sub").textContent = `${words.length} words from your daily stories. Each word shows for up to ${SECONDS} seconds. Tap to see the translation sooner.`;
+    next();
+  }catch(e){ $("word").textContent = "Could not load the words."; $("msg").textContent = String(e.message||e); $("cfg").open = true; render(); }
+}
+
+// Random word, avoiding the last few shown.
+function pick(){
+  const avoid = new Set(recent);
+  const pool = words.length > recent.length ? words.filter(w=>!avoid.has(w.id)) : words;
+  const w = pool[Math.floor(Math.random()*pool.length)];
+  recent.push(w.id); if(recent.length > Math.min(20, Math.floor(words.length/2))) recent.shift();
+  return w;
+}
+
+function next(){
+  if(!words.length) return;
+  cur = pick(); phase = "ask"; seenCount++;
+  $("lang").textContent = dir==="en" ? "English" : "Русский";
+  $("word").textContent = dir==="en" ? cur.en : cur.ru;
+  $("ans").textContent = ""; $("src").textContent = "";
+  run(SECONDS); render();
+}
+
+function run(secs){
+  clearInterval(timer); t0 = performance.now();
+  const tick = () => {
+    const left = Math.max(0, secs - (performance.now()-t0)/1000);
+    $("secs").textContent = Math.ceil(left);
+    $("fg").setAttribute("stroke-dashoffset", (106.8*(1-left/secs)).toFixed(1));
+    if(left<=0){ phase==="ask" ? reveal() : next(); }
+  };
+  tick(); timer = setInterval(tick,100);
+}
+
+function reveal(){
+  if(phase!=="ask") return;
+  phase = "shown";
+  $("ans").textContent = dir==="en" ? cur.ru : cur.en;
+  $("src").textContent = cur.story_title ? "from «" + cur.story_title + "»" : "";
+  run(AFTER); render();
+}
+
+function advance(){ if(phase==="ask") reveal(); else if(phase==="shown") next(); }
+
+function render(){
+  const a = $("acts"); a.textContent = "";
+  if(phase!=="idle"){
+    const b = document.createElement("button"); b.className = "big";
+    b.textContent = phase==="ask" ? "Show translation" : "Next word";
+    b.onclick = advance; a.appendChild(b);
+  }
+  $("stats").innerHTML = words.length ? `<span>Words seen this session <b>${seenCount}</b></span>` : "";
+  $("d-en").setAttribute("aria-pressed", dir==="en"); $("d-ru").setAttribute("aria-pressed", dir==="ru");
+}
+
+function setDir(d){ dir = d; store.set("dir",d); if(words.length) next(); else render(); }
+$("d-en").onclick = () => setDir("en");
+$("d-ru").onclick = () => setDir("ru");
+document.querySelector(".card").onclick = advance;
+$("save").onclick = () => { store.set("url",$("u").value.trim()); store.set("key",$("k").value.trim()); load(); };
+document.addEventListener("keydown", e => {
+  if(e.target.tagName==="INPUT") return;
+  if(e.code==="Space"||e.key==="Enter"||e.key==="ArrowRight"){ e.preventDefault(); advance(); }
+});
+
+load();
+}
+</script>
+</body>
+</html>
